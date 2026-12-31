@@ -140,14 +140,6 @@ class SoundController {
       });
     } catch (e) {}
   }
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-
-      osc.connect(gain);
-      gain.connect(this.audioCtx.destination);
-      osc.start(t);
-      osc.stop(t + 0.23);
-    } catch (e) {}
-  }
 
   // 5. 航道解鎖星光音效
   playUnlock() {
