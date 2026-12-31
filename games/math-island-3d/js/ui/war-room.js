@@ -1,12 +1,12 @@
 /**
- * 教師戰情室（投影專用）：
- * 1. Google 教師帳號登入＋白名單驗證（未設定 Firebase 時亦可在本機離線模式操作）
+ * 教師戰情室（Google 試算表後端版）：
+ * 1. 支援貼上 Google 試算表 Apps Script 網頁應用程式網址 + 教師密碼登入（預設 math2026）
  * 2. 教師開設班級與建立學生座號名冊（無姓名個資）
  * 3. 投影查看全班各島征服進度、錯題熱區排行（點擊可直接投影觀念 SVG 圖解）
  * 4. 檢視單一學生（座號）逐題作答情況，並匯出全班平時成績總表 CSV
  */
 
-import { firebaseService } from "../firebase-service.js";
+import { sheetsService } from "../sheets-service.js";
 import { sound } from "../audio.js";
 
 export class TeacherWarRoom {
@@ -30,7 +30,7 @@ export class TeacherWarRoom {
     this.demoMode = false;
     this.selectedStudentKey = null;
 
-    await firebaseService.init();
+    await sheetsService.init();
     await this.refreshData();
     this.render();
 
@@ -39,10 +39,13 @@ export class TeacherWarRoom {
   }
 
   async refreshData() {
-    this.roster = await firebaseService.fetchRoster(this.season);
-    const canRead = !firebaseService.enabled || firebaseService.isTeacherUser();
-    if (canRead && !this.demoMode) {
-      this.records = await firebaseService.fetchAllStudentRecords(this.season, this.classFilter);
+    this.roster = await sheetsService.fetchRoster(this.season);
+    if (sheetsService.isTeacherLoggedIn() && !this.demoMode) {
+      try {
+        this.records = await sheetsService.fetchAllStudentRecords(this.season, this.classFilter);
+      } catch (e) {
+        this.records = [];
+      }
     }
   }
 
@@ -85,16 +88,15 @@ export class TeacherWarRoom {
       this.container.appendChild(overlay);
     }
 
-    const needLogin = firebaseService.enabled && !firebaseService.isTeacherUser() && !this.demoMode;
-    const teacherInfo = firebaseService.getTeacherInfo();
+    const needLogin = !sheetsService.isTeacherLoggedIn() && !this.demoMode;
 
     overlay.innerHTML = `
       <div class="app-modal-box warroom-box toy-pop">
-        <div class="app-modal-header" style="background:linear-gradient(135deg,#312e81 0%,#4c1d95 100%);">
-          <h2>🏫 教師戰情室・全班征服進度與錯題熱區投影看板</h2>
+        <div class="app-modal-header" style="background:linear-gradient(135deg,#065f46 0%,#0f766e 100%);">
+          <h2>🏫 教師戰情室・Google 試算表成績與錯題熱區看板</h2>
           <div style="display:flex;align-items:center;gap:10px;">
-            ${teacherInfo ? `<span style="font-size:0.85rem;color:#ddd6fe;">👤 ${teacherInfo.email}</span>` : ""}
-            ${teacherInfo ? `<button type="button" id="btnTeacherLogout" class="btn-action-sm red">登出</button>` : ""}
+            <span style="font-size:0.82rem;color:#a7f3d0;">${sheetsService.enabled ? "🟢 已連線 Google 試算表" : "🟡 本機離線模式"}</span>
+            ${sheetsService.isTeacherLoggedIn() ? `<button type="button" id="btnTeacherLogout" class="btn-action-sm red">登出</button>` : ""}
             <button type="button" id="btnCloseWarRoom" class="quiz-close-btn">✕</button>
           </div>
         </div>
@@ -109,22 +111,41 @@ export class TeacherWarRoom {
   }
 
   renderLoginGate() {
+    const savedUrl = sheetsService.getGasUrl();
     return `
-      <div style="text-align:center;padding:30px 16px;">
-        <div style="font-size:3rem;margin-bottom:10px;">🔐</div>
-        <h3 style="margin:0 0 8px 0;color:#1e1b4b;font-size:1.35rem;">教師專用權限驗證</h3>
-        <p style="color:#475569;max-width:520px;margin:0 auto 20px auto;line-height:1.6;">
-          請使用<strong>教師的 Google (Gmail) 帳號</strong>登入，即可開設班級座號並讀取各班成績與錯題熱區。
-        </p>
-        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
-          <button type="button" id="btnGoogleTeacherLogin" class="btn-action-sm purple" style="padding:12px 24px;font-size:1rem;">
-            🔑 使用 Google 教師帳號登入
-          </button>
-          <button type="button" id="btnWarRoomDemo" class="btn-action-sm amber" style="padding:12px 20px;font-size:0.95rem;">
-            🧪 預覽示範全班投影畫面
-          </button>
+      <div style="max-width:600px;margin:10px auto;padding:10px;">
+        <div style="text-align:center;margin-bottom:18px;">
+          <div style="font-size:2.8rem;">📊</div>
+          <h3 style="margin:6px 0;color:#0f172a;font-size:1.35rem;">教師戰情室登入（Google 試算表版）</h3>
+          <p style="color:#475569;font-size:0.92rem;margin:0;">
+            所有班級名冊、學生登錄與作答成績皆直接儲存在您的 Google 試算表中！
+          </p>
         </div>
-        <div id="teacherAuthError" style="color:#dc2626;font-weight:800;margin-top:14px;"></div>
+
+        <div class="warroom-section">
+          <label class="numeric-lbl">🔗 Google 試算表 Apps Script 網址（未填則使用本機模式）：</label>
+          <input id="gasUrlInput" type="url" class="checkin-input" value="${savedUrl}" placeholder="https://script.google.com/macros/s/.../exec" />
+          <div style="margin-top:12px;">
+            <label class="numeric-lbl">🔑 教師管理密碼（試算表 config 分頁預設：<code>math2026</code>）：</label>
+            <input id="teacherPwInput" type="password" class="checkin-input" placeholder="請輸入教師密碼（預設 math2026）" />
+          </div>
+          <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+            <button type="button" id="btnTeacherLogin" class="btn-action-sm green" style="padding:11px 22px;font-size:0.98rem;">
+              🔓 登入並連線試算表
+            </button>
+            <button type="button" id="btnWarRoomDemo" class="btn-action-sm amber" style="padding:11px 18px;font-size:0.95rem;">
+              🧪 預覽示範全班投影畫面
+            </button>
+          </div>
+          <div id="teacherAuthError" style="color:#dc2626;font-weight:800;margin-top:10px;"></div>
+        </div>
+
+        <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:12px 14px;font-size:0.86rem;color:#14532d;line-height:1.6;">
+          <strong>📝 如何建立自己的 Google 試算表資料庫？</strong><br/>
+          1. 建立新試算表（<code>sheets.new</code>）➔ 點選「擴充功能」➔「Apps Script」<br/>
+          2. 貼入專案內的 <code>games/math-island-3d/google-apps-script/Code.gs</code> 並部署為「網頁應用程式（所有人可存取）」<br/>
+          3. 將產生的網址貼到上方欄位即可完成！（密碼可在試算表 <code>config</code> 分頁修改）
+        </div>
       </div>
     `;
   }
@@ -137,7 +158,6 @@ export class TeacherWarRoom {
       : 0;
     const fullConquerCount = filtered.filter(r => (r.clearedCount || 0) >= this.questionsData.length).length;
 
-    // 計算四座島嶼全班征服統計
     const islandStats = this.islandsMeta.map(meta => {
       const unitQs = this.questionsData.filter(q => q.unitId === meta.id);
       let conqueredStudents = 0;
@@ -156,7 +176,6 @@ export class TeacherWarRoom {
       };
     });
 
-    // 計算錯題熱區排行
     const qStats = {};
     this.questionsData.forEach(q => {
       qStats[q.id] = { q, wrongCount: 0, totalAttempts: 0 };
@@ -177,17 +196,12 @@ export class TeacherWarRoom {
     const selectedStudent = filtered.find(r => `${r.classId}_${r.seatNumber}` === this.selectedStudentKey);
 
     return `
-      ${!firebaseService.enabled ? `
-        <div style="background:#fef3c7;border:1.5px solid #f59e0b;padding:10px 14px;border-radius:12px;margin-bottom:14px;font-size:0.88rem;color:#92400e;font-weight:700;">
-          ℹ️ 目前為「本機離線模式」（尚未填入 Firebase 設定）。填入 <code>firebase-config.js</code> 後即可跨裝置即時同步全班成績。
-        </div>
-      ` : ""}
-
       <!-- 1. 教師開設班級與座號管理 -->
       <div class="warroom-section">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-          <h3 style="margin:0;color:#1e1b4b;">🏫 班級與座號名冊管理（學生僅能選填此處開設的班級與座號）</h3>
+          <h3 style="margin:0;color:#0f172a;">🏫 班級與座號名冊管理（同步寫入試算表 roster 分頁）</h3>
           <div style="display:flex;gap:8px;">
+            <button type="button" id="btnRefreshSheets" class="btn-action-sm">🔄 重新整理試算表</button>
             <button type="button" id="btnWarRoomDemo" class="btn-action-sm amber">🧪 載入示範全班數據</button>
             <button type="button" id="btnExportClassCsv" class="btn-action-sm green">📥 匯出全班總成績 CSV</button>
           </div>
@@ -197,7 +211,7 @@ export class TeacherWarRoom {
           <input id="newClassId" type="text" placeholder="班級代碼 (如 601)" class="checkin-input" style="width:140px;margin:0;" />
           <input id="newClassName" type="text" placeholder="班級名稱 (如 六年1班)" class="checkin-input" style="width:170px;margin:0;" />
           <input id="newSeatMax" type="number" min="1" max="60" value="28" class="checkin-input" style="width:110px;margin:0;" title="建立 1 至幾號" />
-          <button type="button" id="btnCreateClass" class="btn-action-sm purple">➕ 開設 / 更新班級座號 (1~N號)</button>
+          <button type="button" id="btnCreateClass" class="btn-action-sm green">➕ 開設 / 更新班級座號 (1~N號)</button>
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -321,23 +335,30 @@ export class TeacherWarRoom {
       document.getElementById("warRoomOverlay").classList.remove("active");
     });
 
-    document.getElementById("btnGoogleTeacherLogin")?.addEventListener("click", async () => {
+    document.getElementById("btnTeacherLogin")?.addEventListener("click", async () => {
+      const urlVal = document.getElementById("gasUrlInput")?.value.trim() || "";
+      const pwVal = document.getElementById("teacherPwInput")?.value || "";
+      const errEl = document.getElementById("teacherAuthError");
       try {
-        await firebaseService.signInTeacherWithGoogle();
+        sheetsService.setGasUrl(urlVal);
+        await sheetsService.loginTeacher(pwVal);
         await this.refreshData();
         this.render();
       } catch (err) {
-        const msg = err.message === "NOT_TEACHER_ALLOWLIST"
-          ? "❌ 此 Google 帳號不在教師白名單 (TEACHER_EMAILS) 內！"
-          : `❌ 登入失敗：${err.message}`;
-        const el = document.getElementById("teacherAuthError");
-        if (el) el.innerText = msg;
+        if (errEl) errEl.innerText = `❌ ${err.message}`;
       }
     });
 
-    document.getElementById("btnTeacherLogout")?.addEventListener("click", async () => {
-      await firebaseService.signOutTeacher();
+    document.getElementById("btnTeacherLogout")?.addEventListener("click", () => {
+      sheetsService.logoutTeacher();
       this.demoMode = false;
+      this.render();
+    });
+
+    document.getElementById("btnRefreshSheets")?.addEventListener("click", async () => {
+      sound.playClick();
+      this.demoMode = false;
+      await this.refreshData();
       this.render();
     });
 
@@ -353,7 +374,7 @@ export class TeacherWarRoom {
       const maxSeat = parseInt(document.getElementById("newSeatMax").value, 10) || 28;
       if (!cid) return alert("請輸入班級代碼（例如 601）");
       const seats = Array.from({ length: maxSeat }, (_, i) => i + 1);
-      await firebaseService.saveClassRoster(this.season, { classId: cid, className: cname, seats });
+      await sheetsService.saveClassRoster(this.season, { classId: cid, className: cname, seats });
       await this.refreshData();
       this.render();
       if (this.onRosterUpdated) this.onRosterUpdated();
@@ -363,7 +384,7 @@ export class TeacherWarRoom {
       btn.addEventListener("click", async () => {
         const cid = btn.getAttribute("data-cid");
         if (!confirm(`確定移除班級 ${cid} 名冊嗎？`)) return;
-        await firebaseService.deleteClassRoster(this.season, cid);
+        await sheetsService.deleteClassRoster(this.season, cid);
         await this.refreshData();
         this.render();
         if (this.onRosterUpdated) this.onRosterUpdated();

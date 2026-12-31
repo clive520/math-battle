@@ -2,7 +2,7 @@
  * 學生報到卡（僅選填班級與座號，無姓名）與個人平時成績報告彈窗
  */
 
-import { firebaseService } from "../firebase-service.js";
+import { sheetsService } from "../sheets-service.js";
 import { sound } from "../audio.js";
 
 export function computeStudentSummary(progress, questionsData, islandsMeta) {
@@ -66,7 +66,7 @@ export class StudentCheckinModal {
   }
 
   async open(season, currentIdentity) {
-    this.roster = await firebaseService.fetchRoster(season);
+    this.roster = await sheetsService.fetchRoster(season);
     this.render(currentIdentity);
   }
 

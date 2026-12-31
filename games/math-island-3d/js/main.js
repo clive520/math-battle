@@ -16,7 +16,7 @@ import { StudentCheckinModal, ReportModal, computeStudentSummary } from "./ui/re
 import { TeacherWarRoom } from "./ui/war-room.js";
 import { QUESTIONS_DATA, ISLANDS_METADATA } from "./data/questions.js";
 import { FINAL_QUESTIONS_DATA, FINAL_ISLANDS_METADATA, instantiateQuestion } from "./data/questions-final.js";
-import { firebaseService } from "./firebase-service.js";
+import { sheetsService } from "./sheets-service.js";
 import { sound } from "./audio.js";
 import { i18n } from "./i18n.js";
 
@@ -238,7 +238,7 @@ class App {
       (levelId, stars) => this.onLevelCompleted(levelId, stars),
       attemptEntry => {
         this.progress.logAttempt(attemptEntry);
-        this.syncCloudProgress();
+        this.syncCloudProgress(attemptEntry);
       }
     );
 
@@ -251,7 +251,7 @@ class App {
     });
 
     // 8. 期末模式若尚未報到班級座號，主動引導學生點選班級與座號
-    firebaseService.init().then(() => {
+    sheetsService.init().then(() => {
       const ident = this.progress.getIdentity();
       if (this.season === "final" && (!ident || !ident.classId || !ident.seatNumber)) {
         setTimeout(() => {
@@ -284,7 +284,7 @@ class App {
     this.hud.showToast(msg, "info");
   }
 
-  syncCloudProgress() {
+  syncCloudProgress(latestAttempt = null) {
     const ident = this.progress.getIdentity();
     if (!ident || !ident.classId || !ident.seatNumber) return;
     const { islandsMetadata, questionsData } = this.getSeasonDatasets();
@@ -296,7 +296,7 @@ class App {
       unitSimple[uid] = u.max > 0 ? Math.round((u.earned / u.max) * 100) : 0;
     });
 
-    firebaseService.syncStudentProgress(this.season, {
+    sheetsService.syncStudentProgress(this.season, {
       classId: ident.classId,
       seatNumber: ident.seatNumber,
       levelStars: this.progress.data.levelStars,
@@ -304,7 +304,7 @@ class App {
       totalScore: summary.totalScore,
       clearedCount: summary.clearedCount,
       attemptLogs: this.progress.getAttemptLogs()
-    });
+    }, latestAttempt);
   }
 
   updateIslandConquestBeacons() {
