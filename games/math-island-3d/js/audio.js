@@ -77,47 +77,69 @@ class SoundController {
     } catch (e) {}
   }
 
-  // 3. 答對通關悅耳和弦 (C5 -> E5 -> G5 -> C6 琶音)
+  // 3. 答對通關遊戲感雙層勝利音效 (C5 -> E5 -> G5 -> C6 -> E6 + 星光閃爍泛音)
   playCorrect() {
     if (!this.enabled) return;
     try {
       this.init();
       const t = this.audioCtx.currentTime;
-      const freqs = [523.25, 659.25, 783.99, 1046.50];
+      const freqs = [523.25, 659.25, 783.99, 1046.50, 1318.51];
 
       freqs.forEach((freq, idx) => {
-        const noteStart = t + idx * 0.07;
+        const noteStart = t + idx * 0.065;
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
-
-        osc.type = "sine";
+        osc.type = idx === freqs.length - 1 ? "triangle" : "sine";
         osc.frequency.setValueAtTime(freq, noteStart);
-
         gain.gain.setValueAtTime(0.18, noteStart);
-        gain.gain.exponentialRampToValueAtTime(0.001, noteStart + 0.28);
-
+        gain.gain.exponentialRampToValueAtTime(0.001, noteStart + 0.34);
         osc.connect(gain);
         gain.connect(this.audioCtx.destination);
         osc.start(noteStart);
-        osc.stop(noteStart + 0.3);
+        osc.stop(noteStart + 0.36);
+      });
+
+      // 溫暖和弦底音 (C4 + G4)
+      [261.63, 392.0].forEach(bassFreq => {
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(bassFreq, t);
+        gain.gain.setValueAtTime(0.09, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.5);
       });
     } catch (e) {}
   }
 
-  // 4. 答錯低音警示 (溫和不刺耳的下行嗡鳴)
+  // 4. 答錯遊戲感雙音警示 (E3 -> C3 溫和低音咚咚聲)
   playWrong() {
     if (!this.enabled) return;
     try {
       this.init();
       const t = this.audioCtx.currentTime;
-      const osc = this.audioCtx.createOscillator();
-      const gain = this.audioCtx.createGain();
-
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(180, t);
-      osc.frequency.linearRampToValueAtTime(110, t + 0.18);
-
-      gain.gain.setValueAtTime(0.12, t);
+      const notes = [
+        { f1: 220, f2: 175, start: 0, dur: 0.14 },
+        { f1: 165, f2: 110, start: 0.15, dur: 0.24 }
+      ];
+      notes.forEach(n => {
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(n.f1, t + n.start);
+        osc.frequency.exponentialRampToValueAtTime(n.f2, t + n.start + n.dur);
+        gain.gain.setValueAtTime(0.11, t + n.start);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + n.start + n.dur);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(t + n.start);
+        osc.stop(t + n.start + n.dur + 0.02);
+      });
+    } catch (e) {}
+  }
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
 
       osc.connect(gain);

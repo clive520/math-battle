@@ -768,6 +768,7 @@ export class QuizModal {
 
     if (result.isCorrect) {
       sound.playCorrect();
+      this.playResultAnimation(true, result.isCorrect);
       if ((this.currentQuestion.mode || "mcq") === "mcq") {
         const selectedCard = document.querySelector(`.option-card[data-idx="${this.selectedOptionIndex}"]`);
         if (selectedCard) {
@@ -825,6 +826,7 @@ export class QuizModal {
       };
     } else {
       sound.playWrong();
+      this.playResultAnimation(false);
       if ((this.currentQuestion.mode || "mcq") === "mcq") {
         const selectedCard = document.querySelector(`.option-card[data-idx="${this.selectedOptionIndex}"]`);
         if (selectedCard) {
@@ -848,6 +850,77 @@ export class QuizModal {
       feedbackBox.style.display = "block";
       setTimeout(() => feedbackBox.scrollIntoView({ behavior: "smooth", block: "nearest" }), 100);
       submitBtn.innerText = "🔄 修改答案再驗證";
+    }
+  }
+
+  playResultAnimation(isWin) {
+    const box = document.querySelector(".quiz-modal-box");
+    if (box) {
+      box.classList.remove("anim-shake", "anim-success");
+      void box.offsetWidth; // 強制重繪以重複觸發動畫
+      box.classList.add(isWin ? "anim-success" : "anim-shake");
+    }
+
+    // 浮動遊戲感徽章 (+⭐ / 再試一次)
+    const oldBadge = document.querySelector(".quiz-float-badge");
+    if (oldBadge) oldBadge.remove();
+    const badge = document.createElement("div");
+    badge.className = `quiz-float-badge ${isWin ? "win" : "oops"}`;
+    badge.innerText = isWin ? "🌟 過關成功！+⭐" : "💥 差一點點！再想一想";
+    document.body.appendChild(badge);
+    setTimeout(() => badge.remove(), 1300);
+
+    // 答對時噴發彩色禮花與星星粒子
+    if (isWin) {
+      const canvas = document.createElement("canvas");
+      canvas.className = "quiz-fx-canvas";
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      document.body.appendChild(canvas);
+      const ctx = canvas.getContext("2d");
+      const colors = ["#fbbf24", "#22c55e", "#38bdf8", "#f43f5e", "#a855f7", "#fde047"];
+      const particles = Array.from({ length: 48 }, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 4 + Math.random() * 9;
+        return {
+          x: canvas.width / 2,
+          y: canvas.height * 0.45,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 4,
+          size: 6 + Math.random() * 7,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI,
+          vRot: (Math.random() - 0.5) * 0.25,
+          life: 1
+        };
+      });
+
+      const tick = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        particles.forEach(p => {
+          if (p.life <= 0) return;
+          alive = true;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.28; // 重力
+          p.rot += p.vRot;
+          p.life -= 0.018;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          ctx.restore();
+        });
+        if (alive) {
+          requestAnimationFrame(tick);
+        } else {
+          canvas.remove();
+        }
+      };
+      requestAnimationFrame(tick);
     }
   }
 
