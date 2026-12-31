@@ -42,14 +42,12 @@ export class VictoryCelebration {
                 <div class="cert-eng-title">${i18n.t("certEngTitle")}</div>
               </div>
 
-              <!-- 學生姓名班級編輯區 -->
+              <!-- 學生班級座號區（無姓名個資） -->
               <div class="cert-student-row">
                 <span>${i18n.t("certPrefix")}</span>
                 <input type="text" id="certClassName" class="cert-input cert-class" value="${i18n.t("certClassDefault")}" placeholder="${i18n.t("certClassLbl")}" />
                 <span>${i18n.t("certSeatLbl")}</span>
                 <input type="text" id="certSeatNo" class="cert-input cert-seat" value="${i18n.t("certSeatDefault")}" placeholder="${i18n.t("certSeatLbl")}" />
-                <span>${i18n.t("certNameLbl")}</span>
-                <input type="text" id="certStudentName" class="cert-input cert-name" value="${i18n.t("certNameDefault")}" placeholder="${i18n.t("certNameLbl")}" />
                 ${i18n.t("certSuffix") ? `<span>${i18n.t("certSuffix")}</span>` : ""}
               </div>
 

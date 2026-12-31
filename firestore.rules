@@ -1,0 +1,173 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// for the Grade 6 Math Learning Island web app (no student PII):
+//
+// Collection: seasons/{seasonId}/roster/{classId}
+// Document ID: classId (string, 1..20 chars)
+// Fields:
+//   - classId: string (required, immutable, 1..20 chars, must match {classId})
+//   - className: string (required, 1..40 chars)
+//   - seats: list (required, max 100 items; seat numbers only, no student names)
+//   - updatedAt: timestamp (required)
+//   - createdBy: string (required, immutable, 1..128 chars)
+//
+// Collection: seasons/{seasonId}/classes/{classId}/students/{studentDocId}
+// Document ID: studentDocId (e.g. uid or composite key)
+// Fields:
+//   - ownerUid: string (required, immutable, 1..128 chars, must match request.auth.uid)
+//   - classId: string (required, immutable, 1..20 chars, must match {classId})
+//   - seatNumber: int (required, immutable, must exist in roster/{classId}.seats on create)
+//   - levelStars: map (required, max 100 entries)
+//   - unitScores: map (required, max 50 entries)
+//   - totalScore: number (required, 0..100)
+//   - clearedCount: int (required, 0..200)
+//   - attemptLogs: list (required, max 300 entries)
+//   - updatedAt: timestamp (required)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated (includes Anonymous Auth students)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Teacher email allowlist:
+    // Authorized teacher Gmail address(es)
+    function isTeacher() {
+      return isAuthenticated() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email in [
+               'clive520@gmail.com'
+             ];
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that all required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that immutable fields have not been modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string type and length bounds
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in both create and update)
+    // ===============================================================
+
+    function isValidRoster(data, classId) {
+      return hasOnlyAllowedFields([
+               'classId', 'className', 'seats', 'updatedAt', 'createdBy'
+             ]) &&
+             hasRequiredFields([
+               'classId', 'className', 'seats', 'updatedAt', 'createdBy'
+             ]) &&
+             isValidString(data.classId, 1, 20) &&
+             data.classId == classId &&
+             isValidString(data.className, 1, 40) &&
+             data.seats is list &&
+             data.seats.size() <= 100 &&
+             data.updatedAt is timestamp &&
+             isValidString(data.createdBy, 1, 128);
+    }
+
+    function isValidStudentProgress(data, classId) {
+      return hasOnlyAllowedFields([
+               'ownerUid', 'classId', 'seatNumber', 'levelStars',
+               'unitScores', 'totalScore', 'clearedCount', 'attemptLogs', 'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'ownerUid', 'classId', 'seatNumber', 'levelStars',
+               'unitScores', 'totalScore', 'clearedCount', 'attemptLogs', 'updatedAt'
+             ]) &&
+             isValidString(data.ownerUid, 1, 128) &&
+             isValidString(data.classId, 1, 20) &&
+             data.classId == classId &&
+             data.seatNumber is int &&
+             data.levelStars is map &&
+             data.levelStars.size() <= 100 &&
+             data.unitScores is map &&
+             data.unitScores.size() <= 50 &&
+             data.totalScore is number &&
+             data.totalScore >= 0 &&
+             data.totalScore <= 100 &&
+             data.clearedCount is int &&
+             data.clearedCount >= 0 &&
+             data.clearedCount <= 200 &&
+             data.attemptLogs is list &&
+             data.attemptLogs.size() <= 300 &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Class roster & seat numbers (no student names)
+    match /seasons/{seasonId}/roster/{classId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher() &&
+                       isValidRoster(request.resource.data, classId);
+      allow update: if isTeacher() &&
+                       isValidRoster(request.resource.data, classId) &&
+                       areImmutableFieldsUnchanged(['classId', 'createdBy']);
+      allow delete: if isTeacher();
+    }
+
+    // Student progress & attempt logs (no student names)
+    match /seasons/{seasonId}/classes/{classId}/students/{studentDocId} {
+      allow read: if isTeacher() ||
+                     (isAuthenticated() &&
+                      resource != null &&
+                      resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isAuthenticated() &&
+                       request.resource.data.ownerUid == request.auth.uid &&
+                       isValidStudentProgress(request.resource.data, classId) &&
+                       exists(/databases/$(database)/documents/seasons/$(seasonId)/roster/$(classId)) &&
+                       request.resource.data.seatNumber in get(/databases/$(database)/documents/seasons/$(seasonId)/roster/$(classId)).data.seats;
+
+      allow update: if isAuthenticated() &&
+                       resource.data.ownerUid == request.auth.uid &&
+                       request.resource.data.ownerUid == resource.data.ownerUid &&
+                       isValidStudentProgress(request.resource.data, classId) &&
+                       areImmutableFieldsUnchanged(['ownerUid', 'classId', 'seatNumber']);
+
+      allow delete: if isTeacher();
+    }
+
+    // 原有專案集合：保留既有文字雲功能不受影響
+    match /wordcloud_words/{document} {
+      allow read, write: if true;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -7,13 +7,15 @@
 import { QUESTIONS_DATA, ISLANDS_METADATA } from "../data/questions.js";
 
 export class LevelMarkers {
-  constructor(scene, camera, domElement, islandsBuilder, onSelectLevel, onSelectIsland) {
+  constructor(scene, camera, domElement, islandsBuilder, onSelectLevel, onSelectIsland, questionsData = QUESTIONS_DATA, islandsMetadata = ISLANDS_METADATA) {
     this.scene = scene;
     this.camera = camera;
     this.domElement = domElement;
     this.islandsBuilder = islandsBuilder;
     this.onSelectLevel = onSelectLevel;
     this.onSelectIsland = onSelectIsland;
+    this.questionsData = questionsData;
+    this.islandsMetadata = islandsMetadata;
 
     this.markersGroup = new THREE.Group();
     this.interactiveMeshes = [];
@@ -28,27 +30,45 @@ export class LevelMarkers {
     this.setupEvents();
   }
 
+  rebuild(questionsData, islandsMetadata) {
+    this.questionsData = questionsData;
+    this.islandsMetadata = islandsMetadata;
+    this.interactiveMeshes = [];
+    this.interactiveTargets = [];
+    while (this.markersGroup.children.length > 0) {
+      this.markersGroup.remove(this.markersGroup.children[0]);
+    }
+    this.initMarkers();
+  }
+
   initMarkers() {
-    const localOffsets = [
-      [-6.5, 1.8, 4.5],
-      [-2.5, 1.8, 7.2],
-      [3.2, 1.8, 6.5],
-      [6.5, 1.8, 2.0],
-      [2.2, 1.8, -6.5] // 第 5 關在島嶼後方高處
-    ];
+    // 依各島嶼關卡總數自動沿島嶼外圍均勻排列（支援 5 關、6 關或任意數量）
+    const byIsland = {};
+    this.questionsData.forEach(q => {
+      if (!byIsland[q.unitId]) byIsland[q.unitId] = [];
+      byIsland[q.unitId].push(q);
+    });
 
-    QUESTIONS_DATA.forEach(q => {
-      const island = ISLANDS_METADATA.find(i => i.id === q.unitId);
-      const offset = localOffsets[q.levelNum - 1];
-      const worldPos = new THREE.Vector3(
-        island.islandPos[0] + offset[0],
-        island.islandPos[1] + offset[1],
-        island.islandPos[2] + offset[2]
-      );
+    Object.keys(byIsland).forEach(uid => {
+      const list = byIsland[uid];
+      const island = this.islandsMetadata.find(i => String(i.id) === String(uid));
+      if (!island) return;
 
-      const marker = this.createSingleMarker(q, worldPos);
-      this.interactiveMeshes.push(marker);
-      this.markersGroup.add(marker);
+      const count = list.length;
+      list.forEach((q, idx) => {
+        // 從前左方順時針繞過前方與右側，避開正後方旗幟
+        const angle = Math.PI * 0.85 - (idx / Math.max(1, count - 1)) * Math.PI * 1.15;
+        const radius = 10.6;
+        const worldPos = new THREE.Vector3(
+          island.islandPos[0] + Math.cos(angle) * radius,
+          island.islandPos[1] + 1.8,
+          island.islandPos[2] + Math.sin(angle) * radius
+        );
+
+        const marker = this.createSingleMarker(q, worldPos);
+        this.interactiveMeshes.push(marker);
+        this.markersGroup.add(marker);
+      });
     });
   }
 
@@ -201,7 +221,7 @@ export class LevelMarkers {
     if (islandHits.length > 0) {
       const hitMesh = islandHits[0].object;
       const islandId = hitMesh.userData.islandId;
-      const islandMeta = ISLANDS_METADATA.find(i => i.id === islandId);
+      const islandMeta = this.islandsMetadata.find(i => i.id === islandId);
       if (islandMeta && this.onSelectIsland) {
         this.onSelectIsland(islandMeta);
       }

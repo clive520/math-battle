@@ -7,16 +7,30 @@
 import { ISLANDS_METADATA } from "../data/questions.js";
 
 export class IslandsBuilder {
-  constructor(scene) {
+  constructor(scene, islandsMetadata = ISLANDS_METADATA) {
     this.scene = scene;
+    this.islandsMetadata = islandsMetadata;
     this.islandsGroup = new THREE.Group();
     this.islandsMeshes = []; // 供射線檢測點擊島嶼本體
     this.bridges = [];
     this.animatedObjects = [];
+    this.conquestBeacons = {}; // islandId -> { flag, halo, orbMat, conquered }
 
     this.initMaterials();
     this.buildArchipelago();
     this.scene.add(this.islandsGroup);
+  }
+
+  rebuild(islandsMetadata) {
+    this.islandsMetadata = islandsMetadata;
+    this.islandsMeshes = [];
+    this.bridges = [];
+    this.animatedObjects = [];
+    this.conquestBeacons = {};
+    while (this.islandsGroup.children.length > 0) {
+      this.islandsGroup.remove(this.islandsGroup.children[0]);
+    }
+    this.buildArchipelago();
   }
 
   initMaterials() {
@@ -27,6 +41,12 @@ export class IslandsBuilder {
       grassU3: new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.6, flatShading: true }), // 翡翠森林
       grassU4: new THREE.MeshStandardMaterial({ color: 0xc084fc, roughness: 0.5, flatShading: true }), // 紫晶天秤
       grassU5: new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.5, flatShading: true }), // 緋紅聖域
+      grassU6: new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.55, flatShading: true }), // 齒輪鐘錶島
+      grassU7: new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.6, flatShading: true }), // 披薩農莊島
+      grassU8: new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5, flatShading: true }), // 蒸氣競速島
+      grassU9: new THREE.MeshStandardMaterial({ color: 0xc084fc, roughness: 0.5, flatShading: true }), // 微縮模型島
+      trainRed: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, flatShading: true }),
+      sheepWhite: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8, flatShading: true }),
 
       soil: new THREE.MeshStandardMaterial({ color: 0x5c2b09, roughness: 0.9, flatShading: true }),
       stone: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7, flatShading: true }),
@@ -61,7 +81,7 @@ export class IslandsBuilder {
   }
 
   buildArchipelago() {
-    ISLANDS_METADATA.forEach(meta => {
+    this.islandsMetadata.forEach(meta => {
       const island = this.createThemedIsland(meta);
       this.islandsGroup.add(island);
     });
@@ -78,11 +98,18 @@ export class IslandsBuilder {
     const islandHeight = 7.5;
 
     // 1. 八角形基底 (地表草地)
-    let topMat = this.materials.grassU1;
-    if (meta.id === 2) topMat = this.materials.grassU2;
-    if (meta.id === 3) topMat = this.materials.grassU3;
-    if (meta.id === 4) topMat = this.materials.grassU4;
-    if (meta.id === 5) topMat = this.materials.grassU5;
+    const grassMap = {
+      1: this.materials.grassU1,
+      2: this.materials.grassU2,
+      3: this.materials.grassU3,
+      4: this.materials.grassU4,
+      5: this.materials.grassU5,
+      6: this.materials.grassU6,
+      7: this.materials.grassU7,
+      8: this.materials.grassU8,
+      9: this.materials.grassU9
+    };
+    const topMat = grassMap[meta.id] || this.materials.grassU1;
 
     const topGeo = new THREE.CylinderGeometry(islandRadius, islandRadius * 0.95, 1.4, 8);
     const topMesh = new THREE.Mesh(topGeo, topMat);
@@ -131,8 +158,21 @@ export class IslandsBuilder {
       case 5:
         this.buildUnit5Features(group);
         break;
+      case 6:
+        this.buildUnit6Features(group);
+        break;
+      case 7:
+        this.buildUnit7Features(group);
+        break;
+      case 8:
+        this.buildUnit8Features(group);
+        break;
+      case 9:
+        this.buildUnit9Features(group);
+        break;
     }
 
+    this.addConquestBeacon(group, meta);
     return group;
   }
 
@@ -592,14 +632,326 @@ export class IslandsBuilder {
     island.add(summit);
   }
 
+  // ==========================================
+  // 【單元六：齒輪鐘錶島】圓周長與扇形周長
+  // 雙咬合黃銅齒輪鐘塔、圓形軌道滾動測距輪、旋轉扇形光束燈塔
+  // ==========================================
+  buildUnit6Features(island) {
+    const summit = new THREE.Group();
+    summit.position.set(0, 1.4, 0);
+
+    // 圓形齒輪底座與外環軌道
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9, 0.45, 24), this.materials.stoneCobble);
+    plaza.position.y = 0.22;
+    plaza.receiveShadow = true;
+    summit.add(plaza);
+
+    const track = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.18, 8, 40), this.materials.ironDark);
+    track.rotation.x = Math.PI / 2;
+    track.position.y = 0.5;
+    summit.add(track);
+
+    // 中央鐘錶塔
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 6.5, 12), this.materials.whiteMarble);
+    tower.position.y = 3.5;
+    tower.castShadow = true;
+    summit.add(tower);
+
+    // 巨型咬合雙齒輪
+    const buildGear = (radius, teeth, mat) => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.6, 16), mat);
+      body.rotation.x = Math.PI / 2;
+      g.add(body);
+      for (let t = 0; t < teeth; t++) {
+        const a = (t / teeth) * Math.PI * 2;
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.8, 0.65), mat);
+        tooth.position.set(Math.cos(a) * (radius + 0.3), Math.sin(a) * (radius + 0.3), 0);
+        tooth.rotation.z = a;
+        g.add(tooth);
+      }
+      return g;
+    };
+
+    const bigGear = buildGear(2.5, 12, this.materials.gold);
+    bigGear.position.set(-1.3, 4.5, 2.3);
+    summit.add(bigGear);
+    this.animatedObjects.push({ mesh: bigGear, rotZ: 0.025 });
+
+    const smallGear = buildGear(1.5, 8, this.materials.brass);
+    smallGear.position.set(2.4, 3.3, 2.3);
+    summit.add(smallGear);
+    this.animatedObjects.push({ mesh: smallGear, rotZ: -0.038 });
+
+    // 圓形軌道上滾動自轉的測距輪
+    const wheelPivot = new THREE.Group();
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.16, 8, 18), this.materials.valveRed);
+    wheel.position.set(6.8, 1.4, 0);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 8), this.materials.goldBright);
+    hub.rotation.x = Math.PI / 2;
+    wheel.add(hub);
+    wheelPivot.add(wheel);
+    summit.add(wheelPivot);
+    this.animatedObjects.push({ mesh: wheelPivot, rotY: 0.015 });
+    this.animatedObjects.push({ mesh: wheel, rotZ: -0.09 });
+
+    // 塔頂扇形掃描燈塔
+    const sectorBeacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, 2.6, 0.3, 16, 1, false, 0, Math.PI * 0.6),
+      this.materials.goldBright
+    );
+    sectorBeacon.position.y = 7.2;
+    summit.add(sectorBeacon);
+    this.animatedObjects.push({ mesh: sectorBeacon, rotY: 0.03 });
+
+    island.add(summit);
+  }
+
+  // ==========================================
+  // 【單元七：披薩農莊島】圓面積與扇形面積
+  // 8 等分浮動披薩廣場、旋轉風車、木屋與草地小羊
+  // ==========================================
+  buildUnit7Features(island) {
+    const summit = new THREE.Group();
+    summit.position.set(0, 1.4, 0);
+
+    // 8 等分立體披薩扇形廣場（每片交替起伏）
+    const sliceColors = [this.materials.goldBright, this.materials.fireOrange];
+    for (let i = 0; i < 8; i++) {
+      const startA = (i / 8) * Math.PI * 2;
+      const wedge = new THREE.Mesh(
+        new THREE.CylinderGeometry(5.2, 5.2, 0.55, 10, 1, false, startA + 0.04, Math.PI / 4 - 0.08),
+        sliceColors[i % 2]
+      );
+      wedge.position.y = 0.45 + (i % 2 === 0 ? 0.15 : 0);
+      wedge.castShadow = true;
+      summit.add(wedge);
+      if (i % 2 === 0) {
+        this.animatedObjects.push({ mesh: wedge, floatY: 0.25, speed: 2.0 + i * 0.2 });
+      }
+    }
+
+    // 農莊風車塔
+    const millBody = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.1, 6.2, 8), this.materials.whiteMarble);
+    millBody.position.set(-4.8, 3.2, -3.5);
+    millBody.castShadow = true;
+    summit.add(millBody);
+
+    const millRoof = new THREE.Mesh(new THREE.ConeGeometry(1.8, 1.8, 8), this.materials.valveRed);
+    millRoof.position.set(-4.8, 7.1, -3.5);
+    summit.add(millRoof);
+
+    const blades = new THREE.Group();
+    blades.position.set(-4.8, 5.2, -2.0);
+    for (let b = 0; b < 4; b++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.2, 0.12), this.materials.woodPlank);
+      blade.position.set(Math.cos(b * Math.PI / 2) * 1.6, Math.sin(b * Math.PI / 2) * 1.6, 0);
+      blade.rotation.z = b * Math.PI / 2 + Math.PI / 2;
+      blades.add(blade);
+    }
+    summit.add(blades);
+    this.animatedObjects.push({ mesh: blades, rotZ: 0.03 });
+
+    // 木屋與角落小羊
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 2.4), this.materials.wood);
+    cabin.position.set(5.2, 1.1, -2.8);
+    cabin.castShadow = true;
+    summit.add(cabin);
+
+    const sheep = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 8), this.materials.sheepWhite);
+    sheep.position.set(3.2, 0.85, -0.8);
+    summit.add(sheep);
+    this.animatedObjects.push({ mesh: sheep, floatY: 0.15, speed: 3.5 });
+
+    island.add(summit);
+  }
+
+  // ==========================================
+  // 【單元八：蒸氣競速島】認識速率
+  // 高架環島鐵軌、奔馳蒸氣小火車、飄升白煙、高空盤旋老鷹
+  // ==========================================
+  buildUnit8Features(island) {
+    const summit = new THREE.Group();
+    summit.position.set(0, 1.4, 0);
+
+    // 環形鐵軌與枕木
+    const rail = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.2, 6, 36), this.materials.ironDark);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.y = 0.65;
+    summit.add(rail);
+
+    // 中央站長鐘樓
+    const station = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 4.2), this.materials.stone);
+    station.position.y = 2.0;
+    station.castShadow = true;
+    summit.add(station);
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 2.4, 4), this.materials.trainRed);
+    roof.position.y = 5.0;
+    roof.rotation.y = Math.PI / 4;
+    summit.add(roof);
+
+    // 奔馳蒸氣小火車
+    const trainPivot = new THREE.Group();
+    const trainGroup = new THREE.Group();
+    trainGroup.position.set(6.8, 1.2, 0);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 2.6), this.materials.trainRed);
+    body.castShadow = true;
+    trainGroup.add(body);
+
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.6, 1.1), this.materials.gold);
+    cab.position.set(0, 0.35, -0.75);
+    trainGroup.add(cab);
+
+    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.9, 8), this.materials.ironDark);
+    chimney.position.set(0, 0.85, 0.85);
+    trainGroup.add(chimney);
+
+    for (let s = 0; s < 3; s++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.32 + s * 0.08, 6, 6), this.materials.steamWhite);
+      puff.position.set(0, 1.5 + s * 0.6, 0.85 - s * 0.45);
+      trainGroup.add(puff);
+      this.animatedObjects.push({ mesh: puff, floatY: 0.22, speed: 3.0 + s });
+    }
+
+    trainPivot.add(trainGroup);
+    summit.add(trainPivot);
+    this.animatedObjects.push({ mesh: trainPivot, rotY: 0.024 });
+
+    // 高空盤旋的老鷹
+    const eaglePivot = new THREE.Group();
+    eaglePivot.position.y = 7.8;
+    const eagle = new THREE.Group();
+    eagle.position.set(5.2, 0, 0);
+    const eBody = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.4, 6), this.materials.wood);
+    eBody.rotation.x = Math.PI / 2;
+    eagle.add(eBody);
+    const wings = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 0.6), this.materials.goldBright);
+    eagle.add(wings);
+    eaglePivot.add(eagle);
+    summit.add(eaglePivot);
+    this.animatedObjects.push({ mesh: eaglePivot, rotY: -0.028 });
+
+    island.add(summit);
+  }
+
+  // ==========================================
+  // 【單元九：微縮模型島】放大圖、縮圖與比例尺
+  // 雙旋轉展示台（1倍原圖小屋 vs 2倍放大屋）、巨型比例尺與圓規碑
+  // ==========================================
+  buildUnit9Features(island) {
+    const summit = new THREE.Group();
+    summit.position.set(0, 1.4, 0);
+
+    // 比例尺長條基座
+    for (let i = 0; i < 4; i++) {
+      const seg = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.45, 1.4),
+        i % 2 === 0 ? this.materials.ironDark : this.materials.whiteMarble
+      );
+      seg.position.set(-3.9 + i * 2.6, 0.25, 4.8);
+      summit.add(seg);
+    }
+
+    // 1x 原圖小木屋展示台
+    const base1 = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.6, 12), this.materials.stoneCobble);
+    base1.position.set(-4.2, 0.3, -1.2);
+    summit.add(base1);
+
+    const model1 = new THREE.Group();
+    model1.position.set(-4.2, 0.6, -1.2);
+    const house1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 1.4), this.materials.whiteMarble);
+    house1.position.y = 0.6;
+    const roof1 = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.9, 4), this.materials.crystalPurple);
+    roof1.position.y = 1.65;
+    roof1.rotation.y = Math.PI / 4;
+    model1.add(house1, roof1);
+    summit.add(model1);
+    this.animatedObjects.push({ mesh: model1, rotY: 0.02 });
+
+    // 2x 放大圖木屋展示台（完全等比例 2 倍！）
+    const base2 = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.0, 0.6, 12), this.materials.gold);
+    base2.position.set(3.8, 0.3, -1.2);
+    summit.add(base2);
+
+    const model2 = new THREE.Group();
+    model2.position.set(3.8, 0.6, -1.2);
+    const house2 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.4, 2.8), this.materials.whiteMarble);
+    house2.position.y = 1.2;
+    house2.castShadow = true;
+    const roof2 = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.8, 4), this.materials.crystalPurple);
+    roof2.position.y = 3.3;
+    roof2.rotation.y = Math.PI / 4;
+    model2.add(house2, roof2);
+    summit.add(model2);
+    this.animatedObjects.push({ mesh: model2, rotY: 0.02 });
+
+    // 巨型黃金圓規拱門
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.12, 7.2, 8), this.materials.goldBright);
+    legL.position.set(-1.5, 3.6, -4.5);
+    legL.rotation.z = -0.22;
+    summit.add(legL);
+
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.12, 7.2, 8), this.materials.goldBright);
+    legR.position.set(1.5, 3.6, -4.5);
+    legR.rotation.z = 0.22;
+    summit.add(legR);
+
+    const compassHead = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 10), this.materials.crystalPurple);
+    compassHead.position.set(0, 7.2, -4.5);
+    summit.add(compassHead);
+    this.animatedObjects.push({ mesh: compassHead, floatY: 0.2, speed: 2.5 });
+
+    island.add(summit);
+  }
+
+  // ==========================================
+  // 島嶼征服旗幟與黃金光環（全關卡過關後點亮升起）
+  // ==========================================
+  addConquestBeacon(island, meta) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 9.5, 8), this.materials.gold);
+    pole.position.set(0, 5.5, -8.5);
+    island.add(pole);
+
+    const flag = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 1.4, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.5 })
+    );
+    flag.position.set(1.3, 4.0, -8.5); // 未征服在下方，征服後升至 y=9.2
+    flag.visible = false;
+    island.add(flag);
+
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(14.8, 0.28, 8, 48),
+      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.7 })
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 1.6;
+    halo.visible = false;
+    island.add(halo);
+    this.animatedObjects.push({ mesh: halo, rotZ: 0.01 });
+
+    this.conquestBeacons[meta.id] = { flag, halo, conquered: false };
+  }
+
+  setIslandConquered(islandId, isConquered) {
+    const b = this.conquestBeacons[islandId];
+    if (!b) return;
+    b.conquered = isConquered;
+    b.flag.visible = isConquered;
+    b.halo.visible = isConquered;
+    if (isConquered) {
+      b.flag.position.y = 9.2;
+    }
+  }
+
   // 建造連接島嶼的弧形浮石步道
   createConnectingBridges() {
-    const pairs = [
-      [ISLANDS_METADATA[0], ISLANDS_METADATA[1]],
-      [ISLANDS_METADATA[1], ISLANDS_METADATA[2]],
-      [ISLANDS_METADATA[2], ISLANDS_METADATA[3]],
-      [ISLANDS_METADATA[3], ISLANDS_METADATA[4]]
-    ];
+    const pairs = [];
+    for (let i = 0; i < this.islandsMetadata.length - 1; i++) {
+      pairs.push([this.islandsMetadata[i], this.islandsMetadata[i + 1]]);
+    }
 
     pairs.forEach(([from, to]) => {
       const bridgeGroup = new THREE.Group();

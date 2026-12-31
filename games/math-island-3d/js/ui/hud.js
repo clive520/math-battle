@@ -8,11 +8,23 @@ import { sound } from "../audio.js";
 import { i18n } from "../i18n.js";
 
 export class GameHUD {
-  constructor(container, callbacks) {
+  constructor(container, callbacks, options = {}) {
     this.container = container;
     this.callbacks = callbacks;
-    this.currentIslandId = 1;
+    this.season = options.season || "midterm";
+    this.islandsMetadata = options.islandsMetadata || ISLANDS_METADATA;
+    this.questionsData = options.questionsData || QUESTIONS_DATA;
+    this.currentIslandId = this.islandsMetadata[0]?.id || 1;
 
+    this.render();
+    this.bindEvents();
+  }
+
+  setSeasonData(season, islandsMetadata, questionsData) {
+    this.season = season;
+    this.islandsMetadata = islandsMetadata;
+    this.questionsData = questionsData;
+    this.currentIslandId = this.islandsMetadata[0]?.id || 1;
     this.render();
     this.bindEvents();
   }
@@ -28,19 +40,36 @@ export class GameHUD {
             🏠 <span>${i18n.t("home")}</span>
           </a>
           <div class="hud-title-box">
-            <h1 class="hud-title">${i18n.t("title")}</h1>
-            <span class="hud-subtitle">${i18n.t("subtitle")}</span>
+            <h1 class="hud-title">${this.season === "final" ? "🏝️ 3D 期末數學群島（6～9單元）" : i18n.t("title")}</h1>
+            <span class="hud-subtitle">${this.season === "final" ? "圓周與扇形・圓面積・速率・比例尺・五合一互動複習" : i18n.t("subtitle")}</span>
           </div>
         </div>
 
         <div class="hud-stats-group">
+          <!-- 季別切換：期中 (1-5) / 期末 (6-9) -->
+          <button id="btnToggleSeason" class="hud-lang-btn" style="background:rgba(139,92,246,0.22);border-color:#a78bfa;" title="切換期中群島 / 期末群島">
+            ${this.season === "final" ? "📚 切換期中 (1-5)" : "🚀 切換期末 (6-9)"}
+          </button>
+          <!-- 學生報到名牌（僅班級座號） -->
+          <button id="btnOpenCheckin" class="hud-lang-btn" style="background:rgba(251,191,36,0.2);border-color:#fbbf24;" title="設定或切換班級座號">
+            🎒 <span id="hudIdentityLabel">未報到</span>
+          </button>
+          <!-- 個人成績紀錄 -->
+          <button id="btnOpenReport" class="hud-lang-btn" style="background:rgba(16,185,129,0.2);border-color:#34d399;" title="查看個人平時成績與答題紀錄">
+            📊 成績紀錄
+          </button>
+          <!-- 教師戰情室 -->
+          <button id="btnOpenWarRoom" class="hud-lang-btn" style="background:rgba(244,63,94,0.2);border-color:#fb7185;" title="教師登入查看全班征服進度與錯題熱區">
+            🏫 教師戰情室
+          </button>
+
           <!-- 收集星級 -->
           <div class="hud-badge hud-star-badge" title="累計獲得的評量星級">
-            ⭐ <span id="hudStarCount">0 / 75</span>
+            ⭐ <span id="hudStarCount">0 / ${this.questionsData.length * 3}</span>
           </div>
           <!-- 通關進度 -->
           <div class="hud-badge hud-progress-badge" title="總通關進度">
-            🎯 <span id="hudProgressPercent">0 / 25 ${i18n.t("levelsUnit")}</span>
+            🎯 <span id="hudProgressPercent">0 / ${this.questionsData.length} ${i18n.t("levelsUnit")}</span>
           </div>
 
           <!-- 右側功能按鈕群 -->
@@ -76,15 +105,16 @@ export class GameHUD {
           <!-- 動態填充當前島嶼的 5 個關卡按鈕 -->
         </div>
 
-        <!-- 5 座島嶼切換頁籤 -->
+        <!-- 島嶼切換頁籤 -->
         <div class="dock-inner">
-          ${ISLANDS_METADATA.map(meta => {
+          ${this.islandsMetadata.map(meta => {
             const islandName = lang === "en" ? (meta.name_en || meta.name) : meta.name;
+            const unitCount = this.questionsData.filter(q => q.unitId === meta.id).length;
             return `
             <button class="dock-island-btn ${meta.id === this.currentIslandId ? 'active' : ''}" data-island-id="${meta.id}">
               <span class="dock-island-num">${i18n.t("islandPrefix")} 0${meta.id}</span>
               <span class="dock-island-name">${islandName}</span>
-              <div class="dock-stars" id="dockStars_${meta.id}">☆☆☆☆☆</div>
+              <div class="dock-stars" id="dockStars_${meta.id}">${"☆".repeat(unitCount)}</div>
             </button>
             `;
           }).join("")}
@@ -109,7 +139,7 @@ export class GameHUD {
     if (!container) return;
 
     const lang = i18n.getLang();
-    const islandQuestions = QUESTIONS_DATA.filter(q => q.unitId === islandId);
+    const islandQuestions = this.questionsData.filter(q => q.unitId === islandId);
     container.innerHTML = `
       <div class="quick-levels-label">
         <span>${i18n.t("islandPrefix")} 0${islandId} ${i18n.t("fastTravel")}</span>
@@ -141,6 +171,23 @@ export class GameHUD {
   }
 
   bindEvents() {
+    document.getElementById("btnToggleSeason")?.addEventListener("click", () => {
+      sound.playClick();
+      if (this.callbacks.onToggleSeason) this.callbacks.onToggleSeason();
+    });
+    document.getElementById("btnOpenCheckin")?.addEventListener("click", () => {
+      sound.playClick();
+      if (this.callbacks.onOpenCheckin) this.callbacks.onOpenCheckin();
+    });
+    document.getElementById("btnOpenReport")?.addEventListener("click", () => {
+      sound.playClick();
+      if (this.callbacks.onOpenReport) this.callbacks.onOpenReport();
+    });
+    document.getElementById("btnOpenWarRoom")?.addEventListener("click", () => {
+      sound.playClick();
+      if (this.callbacks.onOpenWarRoom) this.callbacks.onOpenWarRoom();
+    });
+
     // 0. 中英雙語即時切換按鈕
     const btnLang = document.getElementById("btnToggleLang");
     if (btnLang) {
@@ -245,36 +292,40 @@ export class GameHUD {
   updateStats(progress) {
     const starEl = document.getElementById("hudStarCount");
     const progEl = document.getElementById("hudProgressPercent");
+    const idEl = document.getElementById("hudIdentityLabel");
 
+    const totalQ = this.questionsData.length;
     const totalStars = progress.getTotalStars();
     const cleared = progress.getClearedCount();
 
-    if (starEl) starEl.innerText = `${totalStars} / 75`;
-    if (progEl) progEl.innerText = `${cleared} / 25 ${i18n.t("levelsUnit")}`;
+    if (starEl) starEl.innerText = `${totalStars} / ${totalQ * 3}`;
+    if (progEl) progEl.innerText = `${cleared} / ${totalQ} ${i18n.t("levelsUnit")}`;
+    if (idEl && progress.getIdentity) {
+      const ident = progress.getIdentity();
+      idEl.innerText = ident.classId
+        ? `${ident.classId}班 ${String(ident.seatNumber).padStart(2, "0")}號`
+        : "點此報到";
+    }
 
     // 更新底部各島星級顯示
-    ISLANDS_METADATA.forEach(meta => {
+    this.islandsMetadata.forEach(meta => {
       const dockStarEl = document.getElementById(`dockStars_${meta.id}`);
       if (dockStarEl) {
-        let starsStr = "";
-        for (let l = 1; l <= 5; l++) {
-          const stars = progress.getLevelStars(`u${meta.id}_l${l}`);
-          starsStr += stars > 0 ? "★" : "☆";
-        }
-        dockStarEl.innerText = starsStr;
+        const unitQs = this.questionsData.filter(q => q.unitId === meta.id);
+        dockStarEl.innerText = unitQs.map(q => (progress.getLevelStars(q.id) > 0 ? "★" : "☆")).join("");
       }
     });
 
     // 更新當前快速關卡按鈕星級
-    for (let l = 1; l <= 5; l++) {
-      const id = `u${this.currentIslandId}_l${l}`;
-      const pillStar = document.getElementById(`pillStar_${id}`);
+    const curQs = this.questionsData.filter(q => q.unitId === this.currentIslandId);
+    curQs.forEach(q => {
+      const pillStar = document.getElementById(`pillStar_${q.id}`);
       if (pillStar) {
-        const s = progress.getLevelStars(id);
+        const s = progress.getLevelStars(q.id);
         pillStar.innerText = s > 0 ? "★".repeat(s) : "☆";
         pillStar.style.color = s > 0 ? "#f59e0b" : "#94a3b8";
       }
-    }
+    });
   }
 
   showToast(message, type = "info") {
