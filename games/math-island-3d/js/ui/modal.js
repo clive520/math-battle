@@ -698,11 +698,17 @@ export class QuizModal {
 
     if (mode === "grid-draw") {
       const exp = q.gridConfig.expected;
-      const samePoint = (a, b) => a[0] === b[0] && a[1] === b[1];
-      const forward = exp.every((pt, i) => samePoint(pt, this.gridPoints[i]));
-      const revList = [exp[0], ...exp.slice(1).reverse()];
-      const backward = revList.every((pt, i) => samePoint(pt, this.gridPoints[i]));
-      const isCorrect = forward || backward;
+      const expRev = [...exp].reverse();
+      const samePoint = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+      const matchesCyclic = target => {
+        if (this.gridPoints.length !== target.length) return false;
+        for (let offset = 0; offset < target.length; offset++) {
+          const ok = target.every((pt, i) => samePoint(pt, this.gridPoints[(i + offset) % target.length]));
+          if (ok) return true;
+        }
+        return false;
+      };
+      const isCorrect = matchesCyclic(exp) || matchesCyclic(expRev);
       return {
         isCorrect,
         studentAnswer: JSON.stringify(this.gridPoints),
