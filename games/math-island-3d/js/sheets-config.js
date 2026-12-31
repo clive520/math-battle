@@ -5,7 +5,7 @@
  * 2. 若暫時留空，亦可直接在網頁右上角「🏫 教師戰情室」內貼上網址儲存，或先以本機離線模式測試
  */
 
-export const GAS_WEB_APP_URL = "";
+export const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzv6SuTqLNbyACDGYQwU4HdsPd9osJqyxEQeey3IYZNSUk16oD5dlJvpQ3R2O6tai_nYw/exec";
 
 export function getGasUrl() {
   try {
