@@ -198,9 +198,9 @@ export const FINAL_QUESTIONS_DATA = [
         question: `半徑 ${r} cm、圓心角 ${angle}° 的扇形裝飾板，沿「外圍一圈」貼燈條需要幾公分？請點選正確步驟並依序排列：`,
         question_en: `For a sector with radius ${r} cm and angle ${angle}°, order the correct steps to find its full perimeter:`,
         correctSteps: [
-          `① 先算完整圓周長：${r} × 2 × 3.14 = ${circ} cm`,
-          `② 再乘以圓心角比例（${angle}°÷360° = ${frac}）算出弧長：${arc} cm`,
-          `③ 最後加上兩條半徑（${r} × 2）：${arc} + ${r * 2} = ${perim} cm`
+          `算完整圓周長：${r} × 2 × 3.14 = ${circ} cm`,
+          `乘以圓心角比例（${angle}°÷360° = ${frac}）得弧長：${arc} cm`,
+          `加上兩條半徑（${r} × 2）：${arc} + ${r * 2} = ${perim} cm`
         ],
         distractorSteps: [
           `只加上一條半徑：${arc} + ${r} = ${round2(arc + r)} cm`,
@@ -402,9 +402,9 @@ export const FINAL_QUESTIONS_DATA = [
         question: `邊長 ${side} cm 的正方形，內部扣除左右兩個直徑 ${side} cm 的半圓。請選出正確算式步驟並依序排好：`,
         question_en: `A ${side} cm square minus two semicircles of diameter ${side} cm. Order the correct solution steps:`,
         correctSteps: [
-          `① 算出正方形面積：${side} × ${side} = ${sq} cm²`,
-          `② 左右兩個半圓剛好合成 1 個完整圓（半徑 ${r} cm）：${r} × ${r} × 3.14 = ${cir} cm²`,
-          `③ 用正方形減去完整圓面積：${sq} - ${cir} = ${ans} cm²`
+          `算正方形面積：${side} × ${side} = ${sq} cm²`,
+          `兩半圓合成 1 個整圓（半徑 ${r} cm）：${r} × ${r} × 3.14 = ${cir} cm²`,
+          `用正方形減去整圓面積：${sq} - ${cir} = ${ans} cm²`
         ],
         distractorSteps: [
           `直接用直徑當半徑算圓面積：${side} × ${side} × 3.14`,
@@ -620,9 +620,9 @@ export const FINAL_QUESTIONS_DATA = [
         question: `遊覽車去程行駛 ${dist} 公里花 ${t1} 小時，回程沿原路花 ${t2} 小時。請排出算出「回程時速比去程快幾公里」的步驟：`,
         question_en: `A bus travels ${dist} km in ${t1} hr outbound and ${t2} hr returning. Order the steps to find the speed difference:`,
         correctSteps: [
-          `① 算去程時速：${dist} ÷ ${t1} = ${v1} km/h`,
-          `② 算回程時速：${dist} ÷ ${t2} = ${v2} km/h`,
-          `③ 兩者相減：${v2} - ${v1} = ${diff} km/h`
+          `算去程時速：${dist} ÷ ${t1} = ${v1} km/h`,
+          `算回程時速：${dist} ÷ ${t2} = ${v2} km/h`,
+          `計算速率差：${v2} - ${v1} = ${diff} km/h`
         ],
         distractorSteps: [
           `先把時間相減再除：${dist} ÷ (${t1} - ${t2})`,
@@ -869,9 +869,9 @@ export const FINAL_QUESTIONS_DATA = [
         question: `在比例尺 1 : ${scale} 的地圖上，長方形露營區長 ${lCm} cm、寬 ${wCm} cm。請排出計算「實際面積（平方公尺）」的正確步驟：`,
         question_en: `On a 1 : ${scale} map, a camp is ${lCm} cm × ${wCm} cm. Order the steps to find its actual area (m²):`,
         correctSteps: [
-          `① 算出實際長：${lCm} × ${scale} = ${lCm * scale} cm = ${lM} m`,
-          `② 算出實際寬：${wCm} × ${scale} = ${wCm * scale} cm = ${wM} m`,
-          `③ 實際長 × 實際寬：${lM} × ${wM} = ${area} m²`
+          `換算實際長：${lCm} × ${scale} = ${lCm * scale} cm = ${lM} m`,
+          `換算實際寬：${wCm} × ${scale} = ${wCm * scale} cm = ${wM} m`,
+          `實際長 × 實際寬：${lM} × ${wM} = ${area} m²`
         ],
         distractorSteps: [
           `先算圖上面積再乘一次比例尺：(${lCm} × ${wCm}) × ${scale}`,
