@@ -719,8 +719,13 @@ export class QuizModal {
     }
 
     if (mode === "step-sort") {
+      const prefixN = q.unorderedPrefixCount || 0;
       const isCorrect = this.stepSelected.length === q.correctSteps.length &&
-        this.stepSelected.every((item, idx) => item.correctOrder === idx);
+        this.stepSelected.every((item, idx) => {
+          if (item.correctOrder < 0) return false;
+          if (idx < prefixN) return item.correctOrder < prefixN;
+          return item.correctOrder === idx;
+        });
       const hasDistractor = this.stepSelected.some(item => item.correctOrder === -1);
       return {
         isCorrect,

@@ -125,7 +125,7 @@ export const FINAL_QUESTIONS_DATA = [
       const totalCm = c.wheelCm * c.turns;
       const totalM = round2(totalCm / 100);
       return {
-        question: `用一個圓周長為 ${c.wheelCm} cm 的測距輪，繞著圓形廣場外圍滾動一圈，測距輪剛好轉了 ${c.turns} 圈。請問這座圓形廣場的「直徑」大約是多少？`,
+        question: `用一個圓周長為 ${c.wheelCm} cm 的測距輪，繞著圓形廣場外圍滾動一圈，測距輪剛好轉了 ${c.turns} 圈。請問這座圓形廣場的「直徑」大約是多少公尺？`,
         question_en: `A measuring wheel with circumference ${c.wheelCm} cm rolls ${c.turns} full turns around a circular plaza. What is the plaza's diameter?`,
         answer: c.ansM,
         unit: "m",
@@ -203,8 +203,8 @@ export const FINAL_QUESTIONS_DATA = [
           `加上兩條半徑（${r} × 2）：${arc} + ${r * 2} = ${perim} cm`
         ],
         distractorSteps: [
-          `只加上一條半徑：${arc} + ${r} = ${round2(arc + r)} cm`,
-          `直接當成面積計算：${r} × ${r} × 3.14 × ${frac}`
+          `弧長加上一條半徑：${arc} + ${r} = ${round2(arc + r)} cm`,
+          `用半徑相乘算扇形：${r} × ${r} × 3.14 × ${frac} = ${round2((r * r * 3.14 * angle) / 360)} cm²`
         ],
         hint: "扇形的外圍一圈包含「弧長」＋「左邊一條半徑」＋「右邊一條半徑」，千萬不能只算弧長！",
         solution: `扇形周長 = 弧長 + 半徑 × 2。\n弧長為 ${arc} cm，加上兩條半徑 ${r * 2} cm，總長 ${perim} cm。`,
@@ -401,14 +401,15 @@ export const FINAL_QUESTIONS_DATA = [
       return {
         question: `邊長 ${side} cm 的正方形，內部扣除左右兩個直徑 ${side} cm 的半圓。請選出正確算式步驟並依序排好：`,
         question_en: `A ${side} cm square minus two semicircles of diameter ${side} cm. Order the correct solution steps:`,
+        unorderedPrefixCount: 2,
         correctSteps: [
           `算正方形面積：${side} × ${side} = ${sq} cm²`,
           `兩半圓合成 1 個整圓（半徑 ${r} cm）：${r} × ${r} × 3.14 = ${cir} cm²`,
           `用正方形減去整圓面積：${sq} - ${cir} = ${ans} cm²`
         ],
         distractorSteps: [
-          `直接用直徑當半徑算圓面積：${side} × ${side} × 3.14`,
-          `把兩個面積相加：${sq} + ${cir}`
+          `算整圓面積：${side} × ${side} × 3.14 = ${round2(side * side * 3.14)} cm²`,
+          `將兩圖形面積相加：${sq} + ${cir} = ${round2(sq + cir)} cm²`
         ],
         hint: "左右兩個半徑相同的半圓，拼在一起剛好是一個完整的圓喔！",
         solution: `正方形面積 ${sq} cm²，減去直徑 ${side} cm（半徑 ${r} cm）的整圓面積 ${cir} cm²，得 ${ans} cm²。`,
@@ -619,14 +620,15 @@ export const FINAL_QUESTIONS_DATA = [
       return {
         question: `遊覽車去程行駛 ${dist} 公里花 ${t1} 小時，回程沿原路花 ${t2} 小時。請排出算出「回程時速比去程快幾公里」的步驟：`,
         question_en: `A bus travels ${dist} km in ${t1} hr outbound and ${t2} hr returning. Order the steps to find the speed difference:`,
+        unorderedPrefixCount: 2,
         correctSteps: [
           `算去程時速：${dist} ÷ ${t1} = ${v1} km/h`,
           `算回程時速：${dist} ÷ ${t2} = ${v2} km/h`,
           `計算速率差：${v2} - ${v1} = ${diff} km/h`
         ],
         distractorSteps: [
-          `先把時間相減再除：${dist} ÷ (${t1} - ${t2})`,
-          `把距離乘以時間：${dist} × ${t1}`
+          `用時間差除距離：${dist} ÷ (${t1} - ${t2}) = ${round2(dist / (t1 - t2))} km/h`,
+          `距離乘以去程時間：${dist} × ${t1} = ${round2(dist * t1)} km/h`
         ],
         hint: "不能直接用距離除以時間差！必須「分別算出兩段速率」再相減。",
         solution: `去程 ${v1} km/h，回程 ${v2} km/h，回程比去程快 ${diff} km/h。`,
@@ -712,8 +714,8 @@ export const FINAL_QUESTIONS_DATA = [
     type_en: "Concept Warmup",
     title: "放大圖的變與不變",
     title_en: "Enlargement Properties",
-    story: "微縮工坊將指標牌放大成 3 倍放大圖，究竟「角度、邊長、面積」誰會變、誰不變？",
-    story_en: "A triangular sign is enlarged 3x. Which property stays the same, and which changes?",
+    story: "微縮工坊將三角形指標牌放大，究竟「角度、邊長、面積」誰會變、誰不變？",
+    story_en: "A triangular sign is enlarged in the workshop. Which properties stay the same, and which change?",
     generate() {
       const k = pick([2, 3, 4]);
       return {
@@ -733,7 +735,7 @@ export const FINAL_QUESTIONS_DATA = [
         ],
         correctIndex: 1,
         misconception: `放大或縮小時，「對應角的大小永遠不變」，「對應邊長」變為 ${k} 倍，而「面積」會變為 ${k} × ${k} = ${k * k} 倍！`,
-        hint: "想想看：三角形三個內角加起來永遠是 180°，如果每個角都放大 3 倍就變成 540° 啦！",
+        hint: `想想看：三角形三個內角加起來永遠是 180°，如果每個角都放大 ${k} 倍就變成 ${180 * k}° 啦！`,
         solution: `1. 對應角相等（形狀不變）。\n2. 對應邊長變 ${k} 倍。\n3. 面積變 ${k}² = ${k * k} 倍。`,
         svg: `<svg viewBox="0 0 320 100" class="hint-svg"><polygon points="45,80 95,80 70,40" fill="#e9d5ff" stroke="#9333ea" stroke-width="2"/><polygon points="160,85 260,85 210,15" fill="#ddd6fe" stroke="#7c3aed" stroke-width="2"/><text x="70" y="96" font-size="11" text-anchor="middle">原圖</text><text x="210" y="98" font-size="11" text-anchor="middle">${k}倍放大：角不變，邊×${k}</text></svg>`
       };
@@ -780,8 +782,8 @@ export const FINAL_QUESTIONS_DATA = [
     type_en: "Interactive Grid Draw",
     title: "方格紙 2 倍放大圖",
     title_en: "Draw 2x Enlargement",
-    story: "請在右側方格紙上，以標記好的紅點 A' 作為 A 的對應點，依序點擊頂點畫出左側梯形的「2 倍放大圖」！",
-    story_en: "On the right grid, starting from the red anchor point A', click vertices in order to draw the 2x enlargement of the trapezoid!",
+    story: "請在右側方格紙上，以紅點 A' 作為 A 的對應點，點擊 4 個頂點畫出左側圖形的「2 倍放大圖」！",
+    story_en: "On the right grid, using the red point A' as the corresponding point of A, click 4 vertices to draw the 2x enlargement!",
     generate() {
       // 原圖在左方格紙 (座標以格點計)：A=(1,2), B=(3,2), C=(4,4), D=(1,4) -> 上底2, 下底3, 高2
       // 放大 2 倍從 A'=(6,1) 開始 -> 應畫出上底4, 下底6, 高4: (6,1)->(10,1)->(12,5)->(6,5)
@@ -805,7 +807,7 @@ export const FINAL_QUESTIONS_DATA = [
       ];
       const v = pick(variants);
       return {
-        question: `請在方格紙右側以紅點 A' 為起點，依序點擊 4 個頂點，畫出左側圖形（${v.desc}）的「2 倍放大圖」！`,
+        question: `請在方格紙右側，以紅點 A' 作為 A 的對應點，依序點擊 4 個頂點畫出左側圖形（${v.desc}）的「2 倍放大圖」！`,
         question_en: `Click 4 vertices on the grid starting at red point A' to draw the 2x enlargement of the left shape:`,
         gridConfig: v,
         hint: "先數清楚原圖每一條邊占幾格，放大 2 倍後每一條邊的格數都要 × 2（斜邊只要找對端點連起來即可）！",
@@ -868,14 +870,15 @@ export const FINAL_QUESTIONS_DATA = [
       return {
         question: `在比例尺 1 : ${scale} 的地圖上，長方形露營區長 ${lCm} cm、寬 ${wCm} cm。請排出計算「實際面積（平方公尺）」的正確步驟：`,
         question_en: `On a 1 : ${scale} map, a camp is ${lCm} cm × ${wCm} cm. Order the steps to find its actual area (m²):`,
+        unorderedPrefixCount: 2,
         correctSteps: [
           `換算實際長：${lCm} × ${scale} = ${lCm * scale} cm = ${lM} m`,
           `換算實際寬：${wCm} × ${scale} = ${wCm * scale} cm = ${wM} m`,
           `實際長 × 實際寬：${lM} × ${wM} = ${area} m²`
         ],
         distractorSteps: [
-          `先算圖上面積再乘一次比例尺：(${lCm} × ${wCm}) × ${scale}`,
-          `直接把公分當公尺乘：${lCm} × ${wCm} × 40`
+          `圖上面積乘比例尺：(${lCm} × ${wCm}) × ${scale} = ${lCm * wCm * scale} m²`,
+          `圖上面積乘 40：(${lCm} × ${wCm}) × 40 = ${lCm * wCm * 40} m²`
         ],
         hint: "長度要放大 4000 倍，所以「長」跟「寬」要分別先換成實際公尺，再相乘！",
         solution: `實際長 ${lM} m，實際寬 ${wM} m，實際面積 = ${lM} × ${wM} = ${area} m²。`,
@@ -924,8 +927,24 @@ export const FINAL_QUESTIONS_DATA = [
 export function instantiateQuestion(qDef) {
   if (!qDef) return null;
   const generated = typeof qDef.generate === "function" ? qDef.generate() : {};
-  return {
+  const inst = {
     ...qDef,
     ...generated
   };
+
+  // 選擇題每次動態洗牌選項順序，避免學生背誦固定選項位置 (A/B/C/D)
+  if (inst.mode === "mcq" && Array.isArray(inst.options) && typeof inst.correctIndex === "number") {
+    const indices = inst.options.map((_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+    inst.options = indices.map(i => inst.options[i]);
+    if (Array.isArray(inst.options_en)) {
+      inst.options_en = indices.map(i => inst.options_en[i]);
+    }
+    inst.correctIndex = indices.indexOf(inst.correctIndex);
+  }
+
+  return inst;
 }
