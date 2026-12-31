@@ -21,12 +21,9 @@ export const FIREBASE_CONFIG = {
 };
 
 /**
- * 允許登入「教師戰情室」讀取全班成績與開設班級的教師 Gmail 白名單
- * （請同步更新根目錄 firestore.rules 中的 isTeacher() 允許清單）
+ * 教師驗證說明：任何已通過 Google 登入的 Gmail 帳號皆可進入教師戰情室開設班級與查看成績
  */
-export const TEACHER_EMAILS = [
-  "clive520@gmail.com"
-];
+export const TEACHER_EMAILS = [];
 
 export function isFirebaseConfigured() {
   return Boolean(

@@ -114,7 +114,7 @@ export class TeacherWarRoom {
         <div style="font-size:3rem;margin-bottom:10px;">🔐</div>
         <h3 style="margin:0 0 8px 0;color:#1e1b4b;font-size:1.35rem;">教師專用權限驗證</h3>
         <p style="color:#475569;max-width:520px;margin:0 auto 20px auto;line-height:1.6;">
-          為保護學生作答資料，必須使用<strong>白名單內的教師 Google 帳號</strong>登入，才可開設班級座號並讀取各班成績。
+          請使用<strong>教師的 Google (Gmail) 帳號</strong>登入，即可開設班級座號並讀取各班成績與錯題熱區。
         </p>
         <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
           <button type="button" id="btnGoogleTeacherLogin" class="btn-action-sm purple" style="padding:12px 24px;font-size:1rem;">

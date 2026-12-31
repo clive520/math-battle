@@ -74,7 +74,7 @@ class FirebaseService {
 
   isTeacherUser(user = this.currentUser) {
     if (!user || user.isAnonymous || !user.email) return false;
-    return TEACHER_EMAILS.map(e => e.toLowerCase()).includes(user.email.toLowerCase());
+    return true;
   }
 
   getTeacherInfo() {
@@ -107,12 +107,6 @@ class FirebaseService {
     provider.setCustomParameters({ prompt: "select_account" });
     const cred = await this.sdk.signInWithPopup(this.auth, provider);
     this.currentUser = cred.user;
-
-    if (!this.isTeacherUser(cred.user)) {
-      await this.sdk.signOut(this.auth);
-      this.currentUser = null;
-      throw new Error("NOT_TEACHER_ALLOWLIST");
-    }
     return this.getTeacherInfo();
   }
 
